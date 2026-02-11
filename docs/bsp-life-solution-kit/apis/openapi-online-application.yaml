@@ -1,0 +1,277 @@
+openapi: 3.0.3
+info:
+  title: BSP Life Online Application API
+  version: 1.0.0
+  description: API contracts for customer onboarding, application lifecycle, and underwriting workflow.
+servers:
+  - url: https://api.bsplife.example.fj
+security:
+  - bearerAuth: []
+paths:
+  /v1/applications:
+    post:
+      summary: Create a new online insurance application draft
+      operationId: createApplication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateApplicationRequest'
+      responses:
+        '201':
+          description: Application draft created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationResponse'
+    get:
+      summary: List applications for authenticated user
+      operationId: listApplications
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [DRAFT, SUBMITTED, UNDER_REVIEW, APPROVED, REJECTED]
+      responses:
+        '200':
+          description: List returned
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ApplicationResponse'
+
+  /v1/applications/{applicationId}:
+    get:
+      summary: Get application by ID
+      operationId: getApplication
+      parameters:
+        - $ref: '#/components/parameters/ApplicationId'
+      responses:
+        '200':
+          description: Application returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationResponse'
+    patch:
+      summary: Update application draft details
+      operationId: updateApplication
+      parameters:
+        - $ref: '#/components/parameters/ApplicationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateApplicationRequest'
+      responses:
+        '200':
+          description: Application updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationResponse'
+
+  /v1/applications/{applicationId}/quote:
+    post:
+      summary: Calculate dynamic quote for selected product and coverage
+      operationId: calculateQuote
+      parameters:
+        - $ref: '#/components/parameters/ApplicationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuoteRequest'
+      responses:
+        '200':
+          description: Quote calculated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuoteResponse'
+
+  /v1/applications/{applicationId}/documents:
+    post:
+      summary: Register uploaded document metadata
+      operationId: addDocument
+      parameters:
+        - $ref: '#/components/parameters/ApplicationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentUploadRequest'
+      responses:
+        '201':
+          description: Document registered
+
+  /v1/applications/{applicationId}/submit:
+    post:
+      summary: Submit application into underwriting workflow
+      operationId: submitApplication
+      parameters:
+        - $ref: '#/components/parameters/ApplicationId'
+      responses:
+        '202':
+          description: Submission accepted
+
+  /v1/staff/applications/{applicationId}/decision:
+    post:
+      summary: Underwriter or supervisor decision
+      operationId: submitDecision
+      parameters:
+        - $ref: '#/components/parameters/ApplicationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionRequest'
+      responses:
+        '200':
+          description: Decision captured
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    ApplicationId:
+      in: path
+      name: applicationId
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    Person:
+      type: object
+      required: [firstName, lastName, dateOfBirth]
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+        dateOfBirth:
+          type: string
+          format: date
+        mobile:
+          type: string
+        email:
+          type: string
+          format: email
+    Beneficiary:
+      allOf:
+        - $ref: '#/components/schemas/Person'
+        - type: object
+          properties:
+            relationship:
+              type: string
+    CreateApplicationRequest:
+      type: object
+      required: [productCode, customer, proposer]
+      properties:
+        productCode:
+          type: string
+        customer:
+          $ref: '#/components/schemas/Person'
+        proposer:
+          $ref: '#/components/schemas/Person'
+        beneficiaries:
+          type: array
+          items:
+            $ref: '#/components/schemas/Beneficiary'
+        sumAssured:
+          type: number
+          format: double
+    UpdateApplicationRequest:
+      type: object
+      properties:
+        customer:
+          $ref: '#/components/schemas/Person'
+        proposer:
+          $ref: '#/components/schemas/Person'
+        beneficiaries:
+          type: array
+          items:
+            $ref: '#/components/schemas/Beneficiary'
+        medicalDeclarations:
+          type: object
+          additionalProperties: true
+    QuoteRequest:
+      type: object
+      required: [productCode, sumAssured]
+      properties:
+        productCode:
+          type: string
+        sumAssured:
+          type: number
+        paymentFrequency:
+          type: string
+          enum: [MONTHLY, QUARTERLY, ANNUAL]
+    QuoteResponse:
+      type: object
+      properties:
+        annualPremium:
+          type: number
+        fees:
+          type: number
+        taxes:
+          type: number
+        totalPayable:
+          type: number
+        quoteReference:
+          type: string
+    DocumentUploadRequest:
+      type: object
+      required: [documentType, fileName, storageToken]
+      properties:
+        documentType:
+          type: string
+          enum: [ID_PROOF, MEDICAL_REPORT, ADDRESS_PROOF, SUPPORTING]
+        fileName:
+          type: string
+        storageToken:
+          type: string
+        checksumSha256:
+          type: string
+    DecisionRequest:
+      type: object
+      required: [decision]
+      properties:
+        decision:
+          type: string
+          enum: [APPROVE, REJECT, REQUEST_INFO]
+        reasonCode:
+          type: string
+        comments:
+          type: string
+    ApplicationResponse:
+      type: object
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [DRAFT, SUBMITTED, UNDER_REVIEW, APPROVED, REJECTED]
+        productCode:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time

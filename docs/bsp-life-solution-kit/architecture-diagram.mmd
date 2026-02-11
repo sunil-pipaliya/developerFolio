@@ -1,0 +1,71 @@
+flowchart LR
+  subgraph Channels[Customer & Internal Channels]
+    CUST[Customer Portal\nMobile/Web]
+    STAFF[Internal Staff Portal]
+    ADMIN[Admin Portal]
+  end
+
+  subgraph Edge[Security Edge]
+    WAF[WAF]
+    APIGW[API Gateway\nAuthN/AuthZ, Throttling]
+  end
+
+  subgraph App[Core Application Services]
+    APP[Application Service]
+    QUOTE[Quotation Service]
+    RULES[Rules & Validation Engine]
+    WF[Workflow Engine]
+    DOC[Document Service]
+    NOTIFY[Notification Service]
+  end
+
+  subgraph Data[Data & Evidence]
+    DB[(Transactional DB)]
+    OBJ[(Encrypted Object Storage)]
+    AUDIT[(Immutable Audit Store)]
+    RPT[(Reporting Read Model)]
+  end
+
+  subgraph Integration[Enterprise Integration (REST Only)]
+    CONN[Integration Connectors]
+    PAS[Core Policy Admin API]
+    UW[Underwriting API]
+    CRM[CRM API]
+  end
+
+  subgraph Security[Security Platform]
+    IAM[IAM/SSO/MFA]
+    KMS[KMS/HSM]
+    SIEM[SIEM/Monitoring]
+  end
+
+  CUST --> WAF
+  STAFF --> WAF
+  ADMIN --> WAF
+  WAF --> APIGW
+
+  APIGW --> APP
+  APIGW --> QUOTE
+  APIGW --> DOC
+
+  APP --> RULES
+  APP --> WF
+  QUOTE --> RULES
+  WF --> NOTIFY
+
+  APP --> DB
+  DOC --> OBJ
+  APP --> AUDIT
+  WF --> AUDIT
+  APP --> RPT
+
+  APP --> CONN
+  WF --> CONN
+  CONN --> PAS
+  CONN --> UW
+  CONN --> CRM
+
+  APIGW --> IAM
+  APP --> KMS
+  APP --> SIEM
+  WF --> SIEM
